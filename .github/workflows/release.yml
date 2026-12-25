@@ -51,7 +51,7 @@ jobs:
       - run: dotnet publish src/Pz.Connector.MongoDb -c Release -r ${{ matrix.rid }} --no-restore
       # The artifact name IS the RID: download-artifact without a name unpacks every artifact into
       # <path>/<artifact name>/, which is exactly the <staging>/<rid>/ layout `dotnet pack` collects.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.rid }}
           path: src/Pz.Connector.MongoDb/bin/pz-native/${{ matrix.rid }}
@@ -81,7 +81,7 @@ jobs:
       # Every platform's staged publish lands under bin/pz-native/<rid>/; pack collects them all (the
       # SDK's PzRuntimeIdentifiers default) and writes the manifest by RUNNING the linux-x64 binary,
       # which needs its executable bit back -- artifact zips do not carry file modes.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: src/Pz.Connector.MongoDb/bin/pz-native
       - run: |

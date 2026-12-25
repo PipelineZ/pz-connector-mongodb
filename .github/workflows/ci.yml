@@ -55,7 +55,7 @@ jobs:
           # this build needs (NETSDK1112), even though the same restore run standalone does.
           dotnet restore src/Pz.Connector.MongoDb -r linux-x64
           dotnet publish src/Pz.Connector.MongoDb -c Release -r linux-x64 --no-restore
-          dotnet pack src/Pz.Connector.MongoDb -c Release -o packages
+          dotnet pack src/Pz.Connector.MongoDb -c Release -p:PzRuntimeIdentifiers=linux-x64 -o packages
           ls packages
           VERSION="$(ls packages/Pz.Connector.MongoDb.*.nupkg | sed -E 's|.*/Pz\.Connector\.MongoDb\.(.*)\.nupkg|\1|')"
           echo "PKG_VERSION=${VERSION}" >> "$GITHUB_ENV"
