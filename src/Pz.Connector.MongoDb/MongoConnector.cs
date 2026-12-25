@@ -41,10 +41,10 @@ public sealed class MongoConnector : IConnector, ISourceConnector, ISinkConnecto
 
     public string ConnectionConfigSchema => """
         { "type": "object", "required": ["uri"], "properties": {
-            "uri": { "type": "string" },
+            "uri": { "type": "string", "writeOnly": true },
             "database": { "type": "string" },
             "username": { "type": "string" },
-            "password": { "type": "string" },
+            "password": { "type": "string", "writeOnly": true },
             "auth_source": { "type": "string" },
             "timeout": { "type": "integer", "minimum": 1 } },
           "additionalProperties": false }
