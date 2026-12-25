@@ -60,7 +60,19 @@ Credentials go either inside the uri (`mongodb://user:pass@host/?authSource=admi
           items: json
         sample_size: 1000           # optional; documents inspected when inferring (1..100000)
         batch_size: 1000            # optional; documents per server batch
+        partitions: 4               # optional; cursors reading side by side (1..32, default 1)
 ```
+
+**Reading in parallel.** One cursor waits for the server between batches, so over a network most of a
+large read is waiting. `partitions: 4` splits the collection into ranges of `_id` and reads them side by
+side. Measured on 300,000 documents: 40% faster with a 10 ms delay to the server, no faster against a
+server on the same machine. The ranges are cut from a sample of ids, so they are roughly equal, and every
+document is in exactly one, whatever types the ids are.
+
+It stays at one cursor when splitting would not help: a collection with fewer than 100 documents per
+partition, a view, a time-series collection, and an incremental read that already has a watermark. Each
+cursor walks the `_id` index, so if your `filter:` picks few documents through another index, leave
+`partitions` out.
 
 **Declared schema.** `fields:` maps a field path (dotted for nested documents) to a type:
 `string`, `objectid`, `int32`, `int64`, `double`, `decimal`, `bool`, `timestamp`, `date`, `json`

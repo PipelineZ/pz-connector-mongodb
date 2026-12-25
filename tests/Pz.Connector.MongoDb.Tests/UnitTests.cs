@@ -623,6 +623,7 @@ public sealed class MongoConnectorTests
         Assert.True(connector.Capabilities.HasFlag(ConnectorCapabilities.Merge));
         Assert.True(connector.Capabilities.HasFlag(ConnectorCapabilities.ReplaceWrites));
         Assert.True(connector.Capabilities.HasFlag(ConnectorCapabilities.NestedTypes));
+        Assert.True(connector.Capabilities.HasFlag(ConnectorCapabilities.PartitionedRead));
         Assert.False(connector.Capabilities.HasFlag(ConnectorCapabilities.NativeScan));
     }
 

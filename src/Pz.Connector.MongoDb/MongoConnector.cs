@@ -7,7 +7,7 @@ using Pz.Connectors.Abstractions;
 namespace Pz.Connector.MongoDb;
 
 /// <summary>MongoDB for pz: a collection is a table-shaped dataset typed from a declared or sampled
-/// schema and read through one <c>find</c> cursor; a sink output is an insert, an upsert by keys,
+/// schema and read through one <c>find</c> cursor, or several over ranges of <c>_id</c>; a sink output is an insert, an upsert by keys,
 /// or a fresh collection renamed over the output.</summary>
 public sealed class MongoConnector : IConnector, ISourceConnector, ISinkConnector
 {
@@ -37,7 +37,7 @@ public sealed class MongoConnector : IConnector, ISourceConnector, ISinkConnecto
     public ConnectorCapabilities Capabilities =>
         ConnectorCapabilities.ColumnPruning | ConnectorCapabilities.BoundedWindow | ConnectorCapabilities.InclusiveWatermarkBound
         | ConnectorCapabilities.Merge | ConnectorCapabilities.ReplaceWrites | ConnectorCapabilities.ReportsStats
-        | ConnectorCapabilities.NestedTypes;
+        | ConnectorCapabilities.NestedTypes | ConnectorCapabilities.PartitionedRead;
 
     public string ConnectionConfigSchema => """
         { "type": "object", "required": ["uri"], "properties": {
@@ -57,6 +57,7 @@ public sealed class MongoConnector : IConnector, ISourceConnector, ISinkConnecto
             "fields": { "type": "object", "additionalProperties": { "type": "string" } },
             "sample_size": { "type": "integer", "minimum": 1, "maximum": 100000 },
             "batch_size": { "type": "integer", "minimum": 1, "maximum": 100000 },
+            "partitions": { "type": "integer", "minimum": 1, "maximum": 32 },
             "columns": { "type": "object", "additionalProperties": { "type": "string" } },
             "object_ids": { "type": "array", "items": { "type": "string" } } },
           "additionalProperties": false }
