@@ -19,9 +19,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Pz.Connectors.Sdk" Version="0.22.0" />
-    <PackageReference Include="Pz.Connectors.Abstractions" Version="0.22.0" />
-    <PackageReference Include="MongoDB.Driver" Version="3.11.1" />
+    <PackageReference Include="Pz.Connectors.Sdk" Version="0.31.1" />
+    <PackageReference Include="Pz.Connectors.Abstractions" Version="0.31.1" />
+    <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
   </ItemGroup>
 
   <ItemGroup>
