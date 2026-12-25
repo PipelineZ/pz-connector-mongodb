@@ -8,7 +8,7 @@ namespace Pz.Connector.MongoDb;
 
 /// <summary>A collection as one table-shaped dataset: the schema is declared under <c>fields:</c>
 /// or inferred from a sample, the engine's watermark bounds become a range on the cursor, and
-/// pruning narrows the projection. One partition per dataset. No native scan: DuckDB cannot speak
+/// pruning narrows the projection. One partition per dataset unless <c>partitions:</c> asks for more. No native scan: DuckDB cannot speak
 /// the MongoDB wire protocol.</summary>
 internal sealed class MongoSource(MongoConnectionConfig connection, MongoClient client, ILogger logger) : ISource
 {
@@ -42,7 +42,48 @@ internal sealed class MongoSource(MongoConnectionConfig connection, MongoClient 
         var projected = plan.Project(hints.Columns);
         logger.LogDebug("mongodb: dataset {Dataset}: {Columns} of {Total} columns, batch size {BatchSize}",
             spec.Dataset, projected.Columns.Count, plan.Columns.Count, dataset.BatchSize);
-        return [new MongoPartition(connection, _database.GetCollection<BsonDocument>(dataset.Collection), dataset, projected, filter, spec, logger)];
+        var collection = _database.GetCollection<BsonDocument>(dataset.Collection);
+        var ranges = await RangesAsync(collection, dataset, plan, spec, ct).ConfigureAwait(false);
+        return [.. ranges.Select(range => new MongoPartition(connection, collection, dataset, projected, filter, range, spec, logger))];
+    }
+
+    /// <summary>The <c>_id</c> ranges to read side by side. One range, the whole collection, unless
+    /// the user asked for more and splitting makes sense: a read bounded by a watermark is small and
+    /// wants the cursor field's index, which a range of <c>_id</c> would take away from it, and a view
+    /// or a time-series collection has no <c>_id</c> index to range over.</summary>
+    private async Task<IReadOnlyList<IdRange>> RangesAsync(
+        IMongoCollection<BsonDocument> collection, MongoDatasetConfig dataset, ColumnPlan plan, DatasetSpec spec, CancellationToken ct)
+    {
+        if (dataset.Partitions == 1 || MongoFilterBuilder.CursorBounds(plan, spec, connection.Redactor) is not null)
+        {
+            return [IdRange.All];
+        }
+
+        var stats = ConnectorStats.Current;
+        try
+        {
+            var options = new ListCollectionsOptions { Filter = new BsonDocument("name", dataset.Collection) };
+            stats.AddRequests(1);
+            using var found = await _database.ListCollectionsAsync(options, ct).ConfigureAwait(false);
+            var info = await found.FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (info is null || info.GetValue("type", "collection") != "collection")
+            {
+                return [IdRange.All];
+            }
+
+            var size = dataset.Partitions * IdRange.SamplesPerRange;
+            BsonDocument[] stages = [new("$sample", new BsonDocument("size", size)), new("$project", new BsonDocument("_id", 1)), new("$sort", new BsonDocument("_id", 1))];
+            stats.AddRequests(1);
+            using var sampled = await collection.AggregateAsync<BsonDocument>(stages, cancellationToken: ct).ConfigureAwait(false);
+            var ids = (await sampled.ToListAsync(ct).ConfigureAwait(false)).ConvertAll(d => d["_id"]);
+            var ranges = IdRange.Split(ids, dataset.Partitions);
+            logger.LogDebug("mongodb: dataset {Dataset}: reading {Ranges} ranges of _id side by side", spec.Dataset, ranges.Count);
+            return ranges;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw MongoErrors.Wrap(ex, connection.Redactor, $"dataset '{spec.Dataset}': splitting '{dataset.Collection}'");
+        }
     }
 
     public ValueTask DisposeAsync()

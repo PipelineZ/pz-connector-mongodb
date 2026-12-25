@@ -9,20 +9,22 @@ namespace Pz.Connector.MongoDb;
 
 /// <summary>Per-dataset read options: <c>collection</c> (defaults to the entity name), <c>filter</c>
 /// (a MongoDB query as a YAML mapping or an extended-JSON string), <c>fields</c> (a declared
-/// schema, path to type), <c>sample_size</c> (documents inspected when inferring), and
-/// <c>batch_size</c> (the cursor's batch size). A declared schema replaces inference entirely.</summary>
+/// schema, path to type), <c>sample_size</c> (documents inspected when inferring),
+/// <c>batch_size</c> (the cursor's batch size), and <c>partitions</c> (how many cursors read a
+/// collection side by side). A declared schema replaces inference entirely.</summary>
 internal sealed record MongoDatasetConfig(
-    string Collection, BsonDocument? Filter, IReadOnlyList<ColumnSpec>? Fields, int SampleSize, int BatchSize)
+    string Collection, BsonDocument? Filter, IReadOnlyList<ColumnSpec>? Fields, int SampleSize, int BatchSize, int Partitions = 1)
 {
     public const int DefaultSampleSize = 1000;
     public const int MaxSampleSize = 100_000;
     public const int DefaultBatchSize = 1000;
     public const int MaxBatchSize = 100_000;
+    public const int MaxPartitions = 32;
 
     // "columns" is the engine's own: it stamps a dataset's declared columns: contract into the
     // options of every spec, so a bounded-window dataset can type its cursor before the first read.
     // The plan itself still comes from fields: or inference.
-    private static readonly string[] KnownKeys = ["collection", "filter", "fields", "sample_size", "batch_size", "columns"];
+    private static readonly string[] KnownKeys = ["collection", "filter", "fields", "sample_size", "batch_size", "partitions", "columns"];
 
     public static MongoDatasetConfig? Parse(DatasetSpec spec, List<string> errors)
     {
@@ -58,7 +60,9 @@ internal sealed record MongoDatasetConfig(
         var sampleSize = Options.Int(spec.Options, "sample_size", DefaultSampleSize, 1, MaxSampleSize, prefix, errors);
         var batchSize = Options.Int(spec.Options, "batch_size", DefaultBatchSize, 1, MaxBatchSize, prefix, errors);
 
-        return errors.Count == start ? new MongoDatasetConfig(collection, filter, fields, sampleSize, batchSize) : null;
+        var partitions = Options.Int(spec.Options, "partitions", 1, 1, MaxPartitions, prefix, errors);
+
+        return errors.Count == start ? new MongoDatasetConfig(collection, filter, fields, sampleSize, batchSize, partitions) : null;
     }
 
     /// <summary>A YAML mapping becomes the equivalent JSON text and is read back as extended JSON,
